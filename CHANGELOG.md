@@ -6,6 +6,10 @@ this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `POST /meta-writer/v1/posts/<id>/generate` answers 422 instead of 500 for a skipped post (`meta_writer_skipped`, for example `too_little_content` or `pending_exists`). Every other error from `Api::outcomeToResult()` now carries an explicit status too, and the storage, model-call and credit exception codes map to 500, 502 and 503 instead of falling through to 400 (#12).
+
 ## [0.1.0] - 2026-11-18
 
 ### Added

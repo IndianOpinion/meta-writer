@@ -61,8 +61,12 @@ review (Reviewer)
 
 Internal code throws subclasses of `MetaWriterException`, each with a
 WP_Error code from PRD 5.2 and a reason code. `Api` and the REST
-controller convert them. Cron handlers catch every `Throwable` and log,
-so nothing escapes a cron event (case 75).
+controller convert them, and every WP_Error that can reach REST carries
+an HTTP status in its data (`Api::httpStatus()` for exceptions,
+`Api::outcomeToResult()` for run outcomes), because WordPress answers 500
+for an error without one. A skipped post is 422, not a server error.
+Cron handlers catch every `Throwable` and log, so nothing escapes a cron
+event (case 75).
 
 ## Decisions
 

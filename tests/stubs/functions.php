@@ -394,3 +394,30 @@ function is_admin(): bool
 {
     return false;
 }
+
+/** As in core: a WP_Error becomes an error response, anything else a response. */
+function rest_ensure_response(mixed $response): WP_REST_Response
+{
+    if ($response instanceof WP_Error) {
+        return rest_convert_error_to_response($response);
+    }
+
+    return $response instanceof WP_REST_Response ? $response : new WP_REST_Response($response);
+}
+
+/**
+ * As in core (WP_REST_Server::error_to_response): the status comes from the
+ * error data's "status" key and is 500 when there is none.
+ */
+function rest_convert_error_to_response(WP_Error $error): WP_REST_Response
+{
+    $status = 500;
+    foreach ($error->error_data as $data) {
+        if (is_array($data) && isset($data['status'])) {
+            $status = (int) $data['status'];
+        }
+    }
+    $code = $error->get_error_code();
+
+    return new WP_REST_Response(['code' => $code, 'message' => $error->get_error_message(), 'data' => $error->get_error_data($code)], $status);
+}
