@@ -149,7 +149,7 @@ Optional companions, used only when active: a generation queue ([gen-queue](http
 
 ## Settings in code (must-use loader stub)
 
-meta-writer is not supported as a must-use plugin. To pin its settings in code, so nobody can change them from the screen, copy [`examples/mu-plugin-loader.php`](examples/mu-plugin-loader.php) into `wp-content/mu-plugins/`. It defines `META_WRITER_*` constants (key, cap, provider, model, and the kill switch if you want it) and a language filter. Other samples: [`examples/fit-and-measure.php`](examples/fit-and-measure.php) runs offline with `php examples/fit-and-measure.php`; [`examples/custom-caller.php`](examples/custom-caller.php) replaces the model library with your own HTTP call.
+meta-writer is not supported as a must-use plugin. To pin its settings in code, so nobody can change them from the screen, copy [`examples/mu-plugin-loader.php`](examples/mu-plugin-loader.php) into `wp-content/mu-plugins/`. It defines `META_WRITER_*` constants (key, cap, provider, model, and the kill switch if you want it) and a language filter. Other samples: [`examples/fit-and-measure.php`](examples/fit-and-measure.php) runs offline with `php examples/fit-and-measure.php`, straight from a clone (no `composer install` needed); [`examples/custom-caller.php`](examples/custom-caller.php) replaces the model library with your own HTTP call.
 
 ## Limitations
 

@@ -1,16 +1,17 @@
 <?php
 
 /**
- * Runs offline, without WordPress: measure and shorten text the way
- * meta-writer does before a suggestion reaches the review screen.
+ * Runs offline, without WordPress and without Composer: measure and
+ * shorten text the way meta-writer does before a suggestion reaches the
+ * review screen.
  *
- *     composer install
  *     php examples/fit-and-measure.php
  */
 
 declare(strict_types=1);
 
-require __DIR__ . '/../vendor/autoload.php';
+// The plugin's own loader: vendor/ when present, else a PSR-4 autoloader for src/.
+require __DIR__ . '/../bootstrap.php';
 
 use IndianOpinion\MetaWriter\Field;
 use IndianOpinion\MetaWriter\Text\Fitter;
