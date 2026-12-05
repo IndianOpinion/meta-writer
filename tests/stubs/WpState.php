@@ -35,6 +35,8 @@ final class WpState
     public static int $queried = 0;
     /** @var list<string> */
     public static array $metaWrites = [];
+    /** @var array<string, array<string, mixed>> full route pattern => register_rest_route() args */
+    public static array $routes = [];
 
     public static function reset(): void
     {
@@ -54,6 +56,7 @@ final class WpState
         self::$singular = false;
         self::$queried = 0;
         self::$metaWrites = [];
+        self::$routes = [];
     }
 
     /** @param array<string, mixed> $fields */

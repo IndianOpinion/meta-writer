@@ -114,3 +114,89 @@ class WP_CLI
     {
     }
 }
+
+/**
+ * The part of WP_REST_Request the controller uses: params are read through
+ * ArrayAccess and has_param(), as in core.
+ *
+ * @implements ArrayAccess<string, mixed>
+ */
+class WP_REST_Request implements ArrayAccess
+{
+    /** @var array<string, mixed> */
+    private array $params = [];
+
+    public function __construct(private string $method = 'GET', private string $route = '')
+    {
+    }
+
+    public function get_method(): string
+    {
+        return $this->method;
+    }
+
+    public function get_route(): string
+    {
+        return $this->route;
+    }
+
+    public function set_param(string $key, mixed $value): void
+    {
+        $this->params[$key] = $value;
+    }
+
+    public function get_param(string $key): mixed
+    {
+        return $this->params[$key] ?? null;
+    }
+
+    public function has_param(string $key): bool
+    {
+        return array_key_exists($key, $this->params);
+    }
+
+    public function offsetExists(mixed $offset): bool
+    {
+        return $this->has_param((string) $offset);
+    }
+
+    public function offsetGet(mixed $offset): mixed
+    {
+        return $this->get_param((string) $offset);
+    }
+
+    public function offsetSet(mixed $offset, mixed $value): void
+    {
+        $this->set_param((string) $offset, $value);
+    }
+
+    public function offsetUnset(mixed $offset): void
+    {
+        unset($this->params[(string) $offset]);
+    }
+}
+
+class WP_REST_Response
+{
+    /** @var array<string, string> */
+    public array $headers = [];
+
+    public function __construct(public mixed $data = null, public int $status = 200)
+    {
+    }
+
+    public function get_data(): mixed
+    {
+        return $this->data;
+    }
+
+    public function get_status(): int
+    {
+        return $this->status;
+    }
+
+    public function header(string $key, string $value, bool $replace = true): void
+    {
+        $this->headers[$key] = $value;
+    }
+}
