@@ -42,6 +42,120 @@ final class RestTest extends TestCase
         return $body;
     }
 
+    /**
+     * Through the registered route, as WordPress dispatches it: permission
+     * callback first, then the handler, then rest_ensure_response().
+     *
+     * @param array<string, mixed> $params
+     */
+    private function dispatch(string $method, string $route, array $params = []): \WP_REST_Response
+    {
+        (new RestController($this->c))->routes();
+        $request = new \WP_REST_Request($method, '/meta-writer/v1' . $route);
+        foreach ($params as $key => $value) {
+            $request->set_param($key, $value);
+        }
+
+        return rest_do_request($request);
+    }
+
+    public function testGenerateThroughTheRouteIs201(): void
+    {
+        $this->post(1);
+        $this->assertSame(201, $this->dispatch('POST', '/posts/1/generate')->get_status());
+    }
+
+    /**
+     * Found on WordPress 7.1.5: an editor asking to generate for a post that
+     * does not exist got 403 rest_forbidden, because edit_post is false for a
+     * missing post and the permission callback ran before the handler.
+     */
+    public function testGenerateForAMissingPostIs404ForAnEditor(): void
+    {
+        $response = $this->dispatch('POST', '/posts/999999/generate');
+        $body = self::errorBody($response);
+        $this->assertSame(404, $response->get_status());
+        $this->assertSame('meta_writer_post_missing', $body['code']);
+        $this->assertCount(0, $this->caller->calls);
+    }
+
+    public function testRevertForAMissingPostIs404ForAnEditor(): void
+    {
+        $response = $this->dispatch('POST', '/posts/999999/revert', ['field' => 'title']);
+        $this->assertSame(404, $response->get_status());
+        $this->assertSame('meta_writer_post_missing', self::errorBody($response)['code']);
+    }
+
+    /**
+     * The 404 must not reveal posts the caller cannot see: a post the caller
+     * cannot read answers exactly like a missing one. A post the caller can
+     * read but not edit is 403, which tells them nothing they could not see.
+     */
+    public function testAPostTheCallerCannotSeeAnswersLikeAMissingOne(): void
+    {
+        $this->settings(['allow_authors' => true]);
+        \WpState::$user = self::AUTHOR;
+        $this->post(5, ['post_status' => 'draft', 'post_author' => self::EDITOR]);
+        $this->post(6, ['post_status' => 'publish', 'post_author' => self::EDITOR]);
+
+        $missing = $this->dispatch('POST', '/posts/999999/generate');
+        $hidden = $this->dispatch('POST', '/posts/5/generate');
+        $this->assertSame(404, $missing->get_status());
+        $this->assertSame($missing->get_status(), $hidden->get_status());
+        $this->assertSame($missing->get_data(), $hidden->get_data(), 'same body for a hidden draft and a missing post');
+        $this->assertSame(404, $this->dispatch('POST', '/posts/5/revert', ['field' => 'title'])->get_status());
+
+        $visible = $this->dispatch('POST', '/posts/6/generate');
+        $this->assertSame(403, $visible->get_status());
+        $this->assertSame('rest_forbidden', self::errorBody($visible)['code']);
+        $this->assertCount(0, $this->caller->calls);
+    }
+
+    /** Without the capability itself, the answer is the same whether the post exists or not. */
+    public function testCallerWithoutTheCapabilityNeverLearnsWhetherAPostExists(): void
+    {
+        $this->post(1);
+        \WpState::$caps[9] = ['read'];
+        \WpState::$user = 9;
+        $missing = $this->dispatch('POST', '/posts/999999/generate');
+        $existing = $this->dispatch('POST', '/posts/1/generate');
+        $this->assertSame(403, $missing->get_status());
+        $this->assertSame($missing->get_data(), $existing->get_data());
+
+        \WpState::$user = 0;
+        $this->assertSame(401, $this->dispatch('POST', '/posts/999999/generate')->get_status());
+        $this->assertSame(401, $this->dispatch('POST', '/posts/1/generate')->get_status());
+    }
+
+    /** As the README says: a missing suggestion is 404 on GET and 409 on accept or reject. */
+    public function testMissingSuggestionIs404OnGetAnd409OnAcceptOrReject(): void
+    {
+        $get = $this->dispatch('GET', '/suggestions/999999');
+        $this->assertSame(404, $get->get_status());
+        foreach (['accept', 'reject'] as $action) {
+            $response = $this->dispatch('POST', '/suggestions/999999/' . $action);
+            $body = self::errorBody($response);
+            $this->assertSame(409, $response->get_status(), $action);
+            $this->assertSame('meta_writer_not_pending', $body['code'], $action);
+            $this->assertSame('missing', $body['data']['reason'], $action);
+        }
+    }
+
+    /**
+     * A dry run and a queued post are WP_Error objects (the PHP API returns a
+     * Suggestion or a WP_Error) but not failures, so they carry 2xx statuses.
+     * REST does not produce them; anything that sends one gets an error-shaped
+     * body with a 2xx status, so the client must read `code`.
+     */
+    public function testDryRunAndQueuedAreErrorShapedWith2xxStatuses(): void
+    {
+        foreach ([Outcome::PLANNED => [200, 'meta_writer_dry_run'], Outcome::QUEUED => [202, 'meta_writer_queued']] as $kind => [$status, $code]) {
+            $response = rest_ensure_response(Api::outcomeToResult(new Outcome($kind, 1, Reason::DISABLED)));
+            $this->assertSame($status, $response->get_status(), $kind);
+            $this->assertSame($code, self::errorBody($response)['code'], $kind);
+        }
+    }
+
     public function testGeneratedSuggestionIs201(): void
     {
         $this->post(1);

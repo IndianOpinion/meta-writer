@@ -206,7 +206,13 @@ event (case 75).
     sense are returned as codes beyond PRD 5.2: `meta_writer_dry_run`,
     `meta_writer_skipped` and `meta_writer_queued` (with the reason in the
     data), plus `meta_writer_credit_exhausted`, `meta_writer_call_failed`
-    and `meta_writer_storage`.
+    and `meta_writer_storage`. A dry run carries status 200 and a queued
+    post 202, because they are not failures; REST never produces either.
+    The `/posts/<id>` REST routes answer 404 `meta_writer_post_missing`
+    from the permission callback when the post does not exist or the
+    caller, who has the capability, cannot read it, so the 404 never
+    reveals a post the caller cannot see; WordPress grants `edit_post` on
+    no missing post, so checking that alone answered 403.
 19. **"Repeats the title".** A description repeats the title when, after
     lower-casing and dropping punctuation, it equals the post title or the
     generated title, or starts with one of them and adds fewer than 20

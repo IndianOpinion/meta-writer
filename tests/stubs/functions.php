@@ -222,8 +222,22 @@ function user_can(mixed $user, string $cap, mixed ...$args): bool
 {
     $id = (int) $user;
     $caps = WpState::$caps[$id] ?? [];
+    if ($cap === 'read_post') {
+        // As map_meta_cap(): a missing post is do_not_allow; a published post
+        // is readable by any logged-in user; anything else needs edit_post.
+        $post = get_post((int) ($args[0] ?? 0));
+        if (!$post instanceof WP_Post || $id <= 0) {
+            return false;
+        }
+
+        return $post->post_status === 'publish' || user_can($id, 'edit_post', $post->ID);
+    }
     if ($cap === 'edit_post') {
         $postId = (int) ($args[0] ?? 0);
+        // As map_meta_cap(): no user can edit a post that does not exist.
+        if (!get_post($postId) instanceof WP_Post) {
+            return false;
+        }
         if (!in_array('edit_posts', $caps, true)) {
             return false;
         }
@@ -411,13 +425,69 @@ function rest_ensure_response(mixed $response): WP_REST_Response
  */
 function rest_convert_error_to_response(WP_Error $error): WP_REST_Response
 {
-    $status = 500;
-    foreach ($error->error_data as $data) {
-        if (is_array($data) && isset($data['status'])) {
-            $status = (int) $data['status'];
-        }
-    }
     $code = $error->get_error_code();
+    $data = $error->get_error_data($code);
+    $status = is_array($data) && isset($data['status']) ? (int) $data['status'] : 500;
 
     return new WP_REST_Response(['code' => $code, 'message' => $error->get_error_message(), 'data' => $error->get_error_data($code)], $status);
+}
+
+function is_user_logged_in(): bool
+{
+    return WpState::$user > 0;
+}
+
+function rest_authorization_required_code(): int
+{
+    return is_user_logged_in() ? 403 : 401;
+}
+
+/** @param array<string, mixed> $args */
+function register_rest_route(string $namespace, string $route, array $args = [], bool $override = false): bool
+{
+    WpState::$routes['/' . trim($namespace, '/') . $route] = $args;
+
+    return true;
+}
+
+/**
+ * A small WP_REST_Server::dispatch(): match the route, take the URL
+ * parameters, fill argument defaults, run the permission callback (false
+ * becomes rest_forbidden with 401 or 403, a WP_Error is answered as is),
+ * then the callback, and convert the result with rest_ensure_response().
+ * Argument validation and sanitising are not modelled.
+ */
+function rest_do_request(WP_REST_Request $request): WP_REST_Response
+{
+    foreach (WpState::$routes as $pattern => $handler) {
+        if (preg_match('@^' . $pattern . '$@i', $request->get_route(), $matches) !== 1) {
+            continue;
+        }
+        $methods = array_map('trim', explode(',', strtoupper((string) ($handler['methods'] ?? 'GET'))));
+        if (!in_array(strtoupper($request->get_method()), $methods, true)) {
+            continue;
+        }
+        foreach ($matches as $key => $value) {
+            if (is_string($key)) {
+                $request->set_param($key, $value);
+            }
+        }
+        $argSpecs = is_array($handler['args'] ?? null) ? $handler['args'] : [];
+        foreach ($argSpecs as $name => $spec) {
+            if (is_array($spec) && array_key_exists('default', $spec) && !$request->has_param((string) $name)) {
+                $request->set_param((string) $name, $spec['default']);
+            }
+        }
+        $allowed = call_user_func($handler['permission_callback'], $request);
+        if ($allowed instanceof WP_Error) {
+            return rest_ensure_response($allowed);
+        }
+        if ($allowed === false || $allowed === null) {
+            return rest_ensure_response(new WP_Error('rest_forbidden', 'Sorry, you are not allowed to do that.', ['status' => rest_authorization_required_code()]));
+        }
+
+        return rest_ensure_response(call_user_func($handler['callback'], $request));
+    }
+
+    return rest_ensure_response(new WP_Error('rest_no_route', 'No route was found matching the URL and request method.', ['status' => 404]));
 }
