@@ -6,6 +6,17 @@ this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- README: the Composer install now works while the Packagist listing is
+  pending. It gives commands that add this repository and llm-json-php as
+  `vcs` sources with `"no-api": true`, so no GitHub token is needed, adds
+  the steps that put the plugin in the site's plugins folder rather than
+  `vendor/` (allowing and requiring `composer/installers`, and
+  `installer-paths` when `composer.json` is not in the WordPress root), and
+  says that the site must load the project's `vendor/autoload.php` for the
+  plugin to find llm-json-php.
+
 ## [0.1.0] - 2026-11-18
 
 ### Added
