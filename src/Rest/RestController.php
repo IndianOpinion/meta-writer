@@ -66,15 +66,41 @@ final class RestController
         register_rest_route(self::NS, '/posts/(?P<id>\d+)/generate', [
             'methods' => 'POST',
             'callback' => [$this, 'generate'],
-            'permission_callback' => fn (\WP_REST_Request $r): bool => $this->c->caps->can(get_current_user_id(), Capabilities::GENERATE, (int) $r['id']),
+            'permission_callback' => fn (\WP_REST_Request $r): bool|\WP_Error => $this->canOnPost($r, Capabilities::GENERATE),
             'args' => $id + ['fields' => ['type' => 'string'], 'regenerate' => ['type' => 'boolean', 'default' => false]],
         ]);
         register_rest_route(self::NS, '/posts/(?P<id>\d+)/revert', [
             'methods' => 'POST',
             'callback' => [$this, 'revert'],
-            'permission_callback' => fn (\WP_REST_Request $r): bool => $this->c->caps->can(get_current_user_id(), Capabilities::REVIEW, (int) $r['id']),
+            'permission_callback' => fn (\WP_REST_Request $r): bool|\WP_Error => $this->canOnPost($r, Capabilities::REVIEW),
             'args' => $id + ['field' => ['type' => 'string', 'enum' => Field::ALL, 'required' => true]],
         ]);
+    }
+
+    /**
+     * Permission for the /posts/<id> routes. WordPress grants edit_post on
+     * no post that does not exist, so checking it alone answers 403 for a
+     * missing post. A caller with the capability for $action gets 404
+     * (meta_writer_post_missing) when the post does not exist or when they
+     * cannot read it, so the two look the same and the 404 never reveals a
+     * post they cannot see. A post they can read but not edit is 403, as is
+     * any post for a caller without the capability.
+     */
+    public function canOnPost(\WP_REST_Request $r, string $action): bool|\WP_Error
+    {
+        $user = get_current_user_id();
+        $postId = (int) $r['id'];
+        if ($this->c->caps->can($user, $action, $postId)) {
+            return true;
+        }
+        if (!$this->c->caps->can($user, $action)) {
+            return false;
+        }
+        if (!get_post($postId) instanceof \WP_Post || !user_can($user, 'read_post', $postId)) {
+            return new \WP_Error('meta_writer_post_missing', 'No such post.', ['status' => Api::httpStatus('meta_writer_post_missing')]);
+        }
+
+        return false;
     }
 
     public function canReviewSuggestion(\WP_REST_Request $r): bool

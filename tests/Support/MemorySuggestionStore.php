@@ -18,6 +18,7 @@ final class MemorySuggestionStore implements SuggestionStore
     public array $rows = [];
     private int $next = 1;
     public bool $failInsert = false;
+    public bool $loseReads = false;
 
     /** @return array<int, array<string, mixed>> */
     private function &blog(): array
@@ -44,6 +45,9 @@ final class MemorySuggestionStore implements SuggestionStore
 
     public function find(int $id): ?Suggestion
     {
+        if ($this->loseReads) {
+            return null;
+        }
         $rows = &$this->blog();
 
         return isset($rows[$id]) ? WpdbSuggestionStore::hydrate($rows[$id]) : null;

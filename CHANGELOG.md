@@ -9,6 +9,8 @@ this project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - `examples/fit-and-measure.php` loads the plugin's own `bootstrap.php`, so it runs from a fresh clone without `composer install`, as the README says (#10).
+- `POST /meta-writer/v1/posts/<id>/generate` answers 422 instead of 500 for a skipped post (`meta_writer_skipped`, for example `too_little_content` or `pending_exists`). Every other error from `Api::outcomeToResult()` now carries an explicit status too, and the storage, model-call and credit exception codes map to 500, 502 and 503 instead of falling through to 400 (#12).
+- `POST /meta-writer/v1/posts/<id>/generate` and `/revert` answer 404 (`meta_writer_post_missing`) instead of 403 `rest_forbidden` for a post that does not exist, when the caller has the capability. A post the caller cannot read gets the same 404, so the answer never reveals a post they cannot see. The README's REST status list now says that a missing suggestion is 409 on accept or reject (404 only on GET), and that a dry run or queued post from `meta_writer_generate()` is a `WP_Error` with a 2xx status.
 
 ## [0.1.0] - 2026-11-18
 
