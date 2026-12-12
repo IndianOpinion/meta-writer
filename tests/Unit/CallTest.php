@@ -369,4 +369,21 @@ final class CallTest extends TestCase
         $this->rebuild();
         $this->assertNull($this->c->callers->make());
     }
+
+    /** Issue #28: the library's cooldown and failure state is kept under meta-writer's own prefix. */
+    public function testModelClientUsesItsOwnStoreKeyPrefix(): void
+    {
+        remove_all_filters('meta_writer_caller');
+        $seen = null;
+        add_filter('meta_writer_llm_client', static function ($client) use (&$seen) {
+            $seen = $client;
+
+            return $client;
+        });
+        $this->rebuild();
+        $this->assertNotNull($this->c->callers->make());
+        $this->assertInstanceOf(\IndianOpinion\LlmJson\Client::class, $seen);
+        $this->assertSame('meta_writer_llm', $seen->options()->storeKeyPrefix());
+        $this->assertNotSame(Options::defaults()->storeKeyPrefix(), $seen->options()->storeKeyPrefix(), 'not the shared library default');
+    }
 }

@@ -8,6 +8,7 @@ this project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The llm-json-php client keeps its cooldown, failure-count, credit-hold and daily-counter state under its own key prefix, `meta_writer_llm`, instead of the library default `llmjson` that other plugins share. Before, another plugin's failures on the same provider key and model could put meta-writer's route on cooldown, and the other way round. Uninstall deletes the prefixed rows (plain transients on a single site, site transients on multisite) and leaves other plugins' `llmjson.*` rows alone. State already written under `llmjson` is not migrated; it expires on its own (#28).
 - Uninstall deletes the admin screens' per-user transients (`meta_writer_dry_*`, `meta_writer_post_msg_*`, `meta_writer_review_msg_*`, `meta_writer_settings_errors_*`) and their timeout rows. Before, they stayed in the options table until they expired or were read (#23).
 - `examples/fit-and-measure.php` loads the plugin's own `bootstrap.php`, so it runs from a fresh clone without `composer install`, as the README says (#10).
 - `POST /meta-writer/v1/posts/<id>/generate` answers 422 instead of 500 for a skipped post (`meta_writer_skipped`, for example `too_little_content` or `pending_exists`). Every other error from `Api::outcomeToResult()` now carries an explicit status too, and the storage, model-call and credit exception codes map to 500, 502 and 503 instead of falling through to 400 (#12).
