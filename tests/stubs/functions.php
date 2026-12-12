@@ -332,8 +332,9 @@ function home_url(string $path = ''): string
 
 function wp_next_scheduled(string $hook, array $args = []): int|false
 {
+    // Cron lives in each site's options, so events are kept per blog.
     foreach (WpState::$scheduled as $e) {
-        if ($e['hook'] === $hook && $e['args'] === $args) {
+        if ($e['hook'] === $hook && $e['args'] === $args && ($e['blog'] ?? 1) === WpState::$blog) {
             return $e['time'];
         }
     }
@@ -343,7 +344,7 @@ function wp_next_scheduled(string $hook, array $args = []): int|false
 
 function wp_schedule_single_event(int $time, string $hook, array $args = []): bool
 {
-    WpState::$scheduled[] = ['time' => $time, 'hook' => $hook, 'args' => array_values($args)];
+    WpState::$scheduled[] = ['time' => $time, 'hook' => $hook, 'args' => array_values($args), 'blog' => WpState::$blog];
 
     return true;
 }
@@ -356,7 +357,7 @@ function wp_schedule_event(int $time, string $recurrence, string $hook, array $a
 function wp_clear_scheduled_hook(string $hook, array $args = []): int
 {
     $before = count(WpState::$scheduled);
-    WpState::$scheduled = array_values(array_filter(WpState::$scheduled, static fn (array $e): bool => $e['hook'] !== $hook));
+    WpState::$scheduled = array_values(array_filter(WpState::$scheduled, static fn (array $e): bool => $e['hook'] !== $hook || ($e['blog'] ?? 1) !== WpState::$blog));
 
     return $before - count(WpState::$scheduled);
 }

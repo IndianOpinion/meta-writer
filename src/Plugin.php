@@ -103,8 +103,21 @@ final class Plugin
         Container::set(null);
     }
 
-    public static function deactivate(): void
+    /**
+     * Network deactivation runs once, on the main site; cron lives in each
+     * site's options, so every site's events are cleared in turn.
+     */
+    public static function deactivate(bool $networkWide = false): void
     {
+        if (is_multisite() && $networkWide) {
+            foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $siteId) {
+                switch_to_blog((int) $siteId);
+                Cron::unschedule();
+                restore_current_blog();
+            }
+
+            return;
+        }
         Cron::unschedule();
     }
 
