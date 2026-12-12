@@ -102,7 +102,7 @@ Every setting can also be fixed by a constant, `META_WRITER_` plus the key in ca
 | `batch_size` | 100 | IDs per selection query |
 | `provider` | `openrouter` | `openrouter`, `openai` or `generic` |
 | `model` / `fallback_model` | empty | Model ids; the fallback is tried by the library when the first fails |
-| `base_url` | empty | For `generic` only |
+| `base_url` | empty | For `generic` only. https to a public address. A private, loopback or link-local address (including a host name that resolves to one, and plain http to a local address) is refused unless `wp-config.php` has `define('META_WRITER_ALLOW_LOCAL_BASE_URL', true);` (or the `meta_writer_allow_local_base_url` filter returns true), because the API key goes with every request |
 | API key | empty | `META_WRITER_API_KEY` is preferred; the screen shows the last four characters only |
 | Kill switch | off | Settings screen, `wp meta-writer kill on`, or `META_WRITER_DISABLED` |
 
@@ -148,7 +148,7 @@ Exit codes: 0 success, 1 error, 2 stopped by the cap, the kill switch or a spend
 
 ## Hooks
 
-Filters: `meta_writer_should_process`, `meta_writer_post_types`, `meta_writer_post_statuses`, `meta_writer_clean_input`, `meta_writer_post_language`, `meta_writer_limits`, `meta_writer_prompt`, `meta_writer_llm_client`, `meta_writer_caller`, `meta_writer_validate` (may only turn ok into not ok), `meta_writer_adapters`, `meta_writer_title_suffix`, `meta_writer_capability`, `meta_writer_default_settings`, `meta_writer_language_scripts`, `meta_writer_spend_allow_reasons`.
+Filters: `meta_writer_should_process`, `meta_writer_post_types`, `meta_writer_post_statuses`, `meta_writer_clean_input`, `meta_writer_post_language`, `meta_writer_limits`, `meta_writer_prompt`, `meta_writer_llm_client`, `meta_writer_caller`, `meta_writer_validate` (may only turn ok into not ok), `meta_writer_adapters`, `meta_writer_title_suffix`, `meta_writer_capability`, `meta_writer_default_settings`, `meta_writer_language_scripts`, `meta_writer_spend_allow_reasons`, `meta_writer_allow_local_base_url`.
 
 Actions: `meta_writer_suggestion_created`, `meta_writer_accepted`, `meta_writer_rejected`, `meta_writer_reverted`, `meta_writer_run_finished`, `meta_writer_cap_reached`, `meta_writer_kill_switch_changed`, `meta_writer_log`.
 
@@ -172,6 +172,7 @@ meta-writer is not supported as a must-use plugin. To pin its settings in code, 
 - The wrong-script check knows Latin, Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Odia, Arabic, Cyrillic and CJK. Other languages are not checked.
 - If the site time zone changes mid-day, that one day's counter may start fresh early or late.
 - Post text goes to the model provider you configure. Private, draft and password-protected posts are excluded by default.
+- The base URL check resolves the host name when the setting is saved and again when the client is built. A host whose DNS answer changes between that check and the request is not caught; requests never follow redirects.
 
 ## FAQ
 

@@ -291,7 +291,7 @@ final class Settings
         if (array_key_exists('base_url', $input)) {
             $url = is_scalar($input['base_url']) ? trim((string) $input['base_url']) : '';
             if ($url !== '' && !self::safeBaseUrl($url)) {
-                $errors['base_url'] = 'base_url must be an https URL (plain http only for localhost), because the API key travels with every request.';
+                $errors['base_url'] = BaseUrlGuard::message(BaseUrlGuard::check($url));
             } else {
                 $out['base_url'] = $url;
             }
@@ -317,21 +317,14 @@ final class Settings
         return [$out, $errors];
     }
 
-    /** https anywhere; plain http only to the local machine. */
+    /**
+     * https to a public address. A private, loopback or link-local address
+     * (and plain http to one) only with META_WRITER_ALLOW_LOCAL_BASE_URL.
+     * See BaseUrlGuard.
+     */
     public static function safeBaseUrl(string $url): bool
     {
-        if (preg_match('#^https?://[^\s]+$#i', $url) !== 1) {
-            return false;
-        }
-        $parts = parse_url($url);
-        if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])) {
-            return false;
-        }
-        if (strtolower($parts['scheme']) === 'https') {
-            return true;
-        }
-
-        return in_array(strtolower(trim($parts['host'], '[]')), ['localhost', '127.0.0.1', '::1'], true);
+        return BaseUrlGuard::check($url) === BaseUrlGuard::OK;
     }
 
     /** @return list<string> */

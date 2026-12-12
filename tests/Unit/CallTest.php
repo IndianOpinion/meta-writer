@@ -355,18 +355,60 @@ final class CallTest extends TestCase
         $this->assertLessThanOrEqual(201, mb_strlen($this->c->log->redact(str_repeat('x', 500))));
     }
 
-    /** Section 8: the key never travels over plain http to another host. */
-    public function testBaseUrlMustBeHttpsExceptLocalhost(): void
+    /** Section 8 and issue #26: the key goes over https to a public address only, unless the owner opts in. */
+    public function testBaseUrlMustBeHttpsToAPublicAddress(): void
     {
-        foreach (['https://llm.example/v1' => true, 'http://localhost:8080/v1' => true, 'http://127.0.0.1/v1' => true, 'http://llm.example/v1' => false, 'ftp://llm.example' => false] as $url => $ok) {
+        $cases = [
+            'https://llm.example/v1' => true,
+            'https://93.184.215.14/v1' => true,
+            'http://llm.example/v1' => false,
+            'ftp://llm.example' => false,
+            // Local and private addresses are refused by default, over http or https.
+            'http://localhost:8080/v1' => false,
+            'http://127.0.0.1/v1' => false,
+            'https://127.0.0.2:8956/meta-writer' => false,
+            'https://10.1.2.3/v1' => false,
+            'https://192.168.1.10/v1' => false,
+            'https://172.16.0.1/v1' => false,
+            'https://169.254.169.254/latest' => false,
+            'https://100.64.0.1/v1' => false,
+            'https://[::1]/v1' => false,
+            'https://[fd00::1]/v1' => false,
+            'https://[::ffff:127.0.0.1]/v1' => false,
+            'https://[::ffff:7f00:1]/v1' => false,
+            // A public-looking name that resolves to a private address.
+            'https://llm.internal/v1' => false,
+        ];
+        foreach ($cases as $url => $ok) {
             [$values, $errors] = $this->c->settings->validate(['base_url' => $url]);
             $this->assertSame($ok, !isset($errors['base_url']), $url);
             $this->assertSame($ok ? $url : '', $values['base_url'], $url);
         }
+        [, $errors] = $this->c->settings->validate(['base_url' => 'https://10.1.2.3/v1']);
+        $this->assertStringContainsString('META_WRITER_ALLOW_LOCAL_BASE_URL', $errors['base_url']);
+
+        // A name that does not resolve cannot be checked, so it is refused.
+        \IndianOpinion\MetaWriter\BaseUrlGuard::resolveWith(static fn (): array => []);
+        [, $errors] = $this->c->settings->validate(['base_url' => 'https://nowhere.example/v1']);
+        $this->assertStringContainsString('does not resolve', $errors['base_url']);
+        \IndianOpinion\MetaWriter\BaseUrlGuard::resolveWith(static fn (string $h): array => str_ends_with($h, '.internal') ? ['10.0.0.7'] : ['93.184.215.14']);
+
         // A constant or stored value that slips past validation still builds no client.
-        update_option(\IndianOpinion\MetaWriter\Settings::OPTION, ['provider' => 'generic', 'model' => 'm', 'base_url' => 'http://llm.example/v1']);
-        remove_all_filters('meta_writer_caller');
-        $this->rebuild();
-        $this->assertNull($this->c->callers->make());
+        foreach (['http://llm.example/v1', 'https://169.254.169.254/v1', 'https://llm.internal/v1'] as $url) {
+            update_option(\IndianOpinion\MetaWriter\Settings::OPTION, ['provider' => 'generic', 'model' => 'm', 'base_url' => $url]);
+            remove_all_filters('meta_writer_caller');
+            $this->rebuild();
+            $this->assertNull($this->c->callers->make(), $url);
+        }
+    }
+
+    /** Issue #26: a self-hosted model on the local network is an explicit opt-in. */
+    public function testLocalBaseUrlNeedsTheOptIn(): void
+    {
+        add_filter('meta_writer_allow_local_base_url', static fn (): bool => true);
+        foreach (['http://localhost:11434/v1' => true, 'http://127.0.0.1/v1' => true, 'https://10.1.2.3/v1' => true, 'http://llm.internal/v1' => true, 'https://llm.example/v1' => true, 'http://llm.example/v1' => false] as $url => $ok) {
+            [, $errors] = $this->c->settings->validate(['base_url' => $url]);
+            $this->assertSame($ok, !isset($errors['base_url']), $url);
+        }
     }
 }
