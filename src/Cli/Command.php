@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IndianOpinion\MetaWriter\Cli;
 
 use IndianOpinion\MetaWriter\Adapter\AdapterRegistry;
+use IndianOpinion\MetaWriter\Capabilities;
 use IndianOpinion\MetaWriter\Container;
 use IndianOpinion\MetaWriter\Exception\MetaWriterException;
 use IndianOpinion\MetaWriter\Exception\TargetUnavailableException;
@@ -20,11 +21,66 @@ use IndianOpinion\MetaWriter\Status;
  *
  * Exit codes: 0 success, 1 error, 2 stopped by the cap, the kill switch
  * or a spend deny.
+ *
+ * Without the global --user flag, WP-CLI is trusted like the shell it runs
+ * in. With --user, the commands that change state check that user's
+ * capability as the admin screens do, and refuse when it is missing.
  */
 final class Command
 {
+    /** Retention range, as the settings screen allows for retention_days. */
+    private const DAYS_MIN = 1;
+    private const DAYS_MAX = 3650;
+
     public function __construct(private readonly Container $c)
     {
+    }
+
+    /**
+     * Refuse when --user names someone without the capability for $action
+     * (and, for each post given, edit_post). No --user: shell trust.
+     *
+     * @param list<int> $postIds
+     */
+    private function requireCapability(string $action, array $postIds = []): void
+    {
+        $user = get_current_user_id();
+        if ($user <= 0) {
+            return;
+        }
+        if (!$this->c->caps->can($user, $action)) {
+            \WP_CLI::error(sprintf('User %d lacks the %s capability this command needs.', $user, $this->c->caps->capability($action)));
+
+            return;
+        }
+        $denied = array_values(array_filter($postIds, fn (int $id): bool => !$this->c->caps->can($user, $action, $id)));
+        if ($denied !== []) {
+            \WP_CLI::error(sprintf('User %d may not edit post(s) %s.', $user, implode(', ', $denied)));
+        }
+    }
+
+    /**
+     * A whole number from a CLI flag, within [$min, $max], or an error.
+     * (int) casts turned a typo into 0 or 1, which changed what a command did.
+     */
+    private static function wholeNumber(string $flag, string $raw, int $min, int $max): int
+    {
+        $raw = trim($raw);
+        if (preg_match('/^\d+$/', $raw) !== 1 || (int) $raw < $min || (int) $raw > $max) {
+            \WP_CLI::error(sprintf('--%s must be a whole number from %d to %d; got "%s".', $flag, $min, $max, $raw));
+        }
+
+        return (int) $raw;
+    }
+
+    private static function seconds(string $raw): float
+    {
+        $raw = trim($raw);
+        if (preg_match('/^\d+(\.\d+)?$/', $raw) !== 1) {
+            \WP_CLI::error(sprintf('--time must be a number of seconds, 0 or more; got "%s".', $raw));
+        }
+
+        return (float) $raw;
     }
 
     /**
@@ -78,6 +134,10 @@ final class Command
     {
         $run = isset($assoc['run']);
         $format = $assoc['format'] ?? 'table';
+        $ids = array_values(array_map('intval', $args));
+        // A walk over every candidate is the admin bulk run, which needs the
+        // settings capability; named posts need the generate capability on each.
+        $this->requireCapability($ids === [] ? Capabilities::SETTINGS : Capabilities::GENERATE, $ids);
         try {
             $fields = Field::parseList($assoc['fields'] ?? null);
         } catch (MetaWriterException $e) {
@@ -87,10 +147,10 @@ final class Command
         }
         $runArgs = [
             'fields' => $fields,
-            'limit' => isset($assoc['limit']) ? max(0, (int) $assoc['limit']) : 0,
+            'limit' => isset($assoc['limit']) ? self::wholeNumber('limit', (string) $assoc['limit'], 0, PHP_INT_MAX) : 0,
             'from' => $assoc['from-id'] ?? null,
             'order' => ($assoc['order'] ?? 'oldest') === 'newest' ? 'newest' : 'oldest',
-            'time' => isset($assoc['time']) ? (float) $assoc['time'] : 0.0,
+            'time' => isset($assoc['time']) ? self::seconds((string) $assoc['time']) : 0.0,
             'regenerate' => isset($assoc['regenerate']),
             'refresh_own' => isset($assoc['refresh-own']),
             'dry_run' => !$run,
@@ -98,8 +158,8 @@ final class Command
             'post_types' => isset($assoc['post-type']) ? array_map('trim', explode(',', $assoc['post-type'])) : [],
             'statuses' => isset($assoc['status']) ? array_map('trim', explode(',', $assoc['status'])) : [],
         ];
-        if ($args !== []) {
-            $runArgs['ids'] = array_values(array_map('intval', $args));
+        if ($ids !== []) {
+            $runArgs['ids'] = $ids;
         }
         $rows = [];
         $report = $this->c->runner->run($runArgs, static function (array $row) use (&$rows, $format): void {
@@ -241,6 +301,7 @@ final class Command
 
             return;
         }
+        $this->requireCapability(Capabilities::REVIEW);
         $ids = array_values(array_map('intval', $args));
         if (isset($assoc['all-pending'])) {
             $ids = [];
@@ -308,6 +369,7 @@ final class Command
 
             return;
         }
+        $this->requireCapability(Capabilities::REVIEW);
         \WP_CLI::confirm(sprintf('Reject %d suggestion(s)?', count($args)), $assoc);
         foreach ($args as $id) {
             try {
@@ -344,6 +406,7 @@ final class Command
 
             return;
         }
+        $this->requireCapability(Capabilities::REVIEW);
         \WP_CLI::confirm('Revert this field?', $assoc);
         try {
             $this->c->reviewer->revert((int) ($args[0] ?? 0), (string) ($assoc['field'] ?? ''), $user);
@@ -361,6 +424,11 @@ final class Command
      */
     public function status(array $args, array $assoc): void
     {
+        // status takes no options. Without a synopsis WP-CLI passes any flag
+        // through, so a mistyped one would be ignored in silence.
+        if ($args !== [] || $assoc !== []) {
+            \WP_CLI::error(sprintf('status takes no arguments; unknown: %s', implode(' ', array_merge($args, array_map(static fn (string $k): string => '--' . $k, array_keys($assoc))))));
+        }
         try {
             $target = $this->c->adapters->resolve($this->c->settings->string('target'))->id();
         } catch (TargetUnavailableException $e) {
@@ -403,6 +471,7 @@ final class Command
 
             return;
         }
+        $this->requireCapability(Capabilities::SETTINGS);
         $this->c->kill->set($state === 'on', 'cli:' . get_current_user_id());
         $this->c->log->info('Kill switch turned ' . $state . ' from WP-CLI.', ['event' => 'kill']);
         if ($state === 'off' && $this->c->kill->constantOn()) {
@@ -431,6 +500,7 @@ final class Command
      */
     public function migrateTarget(array $args, array $assoc): void
     {
+        $this->requireCapability(Capabilities::SETTINGS);
         $to = $this->c->adapters->get((string) ($assoc['to'] ?? ''));
         $from = $this->c->adapters->get(AdapterRegistry::FALLBACK);
         if ($to === null || $from === null || $to->id() === AdapterRegistry::FALLBACK) {
@@ -462,7 +532,7 @@ final class Command
      * ## OPTIONS
      *
      * [--older-than=<days>]
-     * : Default: the retention setting.
+     * : A whole number of days from 1 to 3650. Default: the retention setting.
      *
      * [--yes]
      * : Delete. Without it, print what would be removed.
@@ -472,7 +542,10 @@ final class Command
      */
     public function purge(array $args, array $assoc): void
     {
-        $days = isset($assoc['older-than']) ? max(1, (int) $assoc['older-than']) : max(1, $this->c->settings->int('retention_days'));
+        $this->requireCapability(Capabilities::SETTINGS);
+        $days = isset($assoc['older-than'])
+            ? self::wholeNumber('older-than', (string) $assoc['older-than'], self::DAYS_MIN, self::DAYS_MAX)
+            : max(self::DAYS_MIN, $this->c->settings->int('retention_days'));
         $statuses = [Status::REJECTED, Status::FAILED, Status::SUPERSEDED, Status::STALE];
         if (!isset($assoc['yes'])) {
             \WP_CLI::line(sprintf('Would remove %s suggestions older than %d days. Accepted rows are kept. Add --yes.', implode(', ', $statuses), $days));
