@@ -12,13 +12,16 @@ use IndianOpinion\MetaWriter\Suggestion;
  */
 final class WpdbSuggestionStore implements SuggestionStore
 {
+    /** Table name without the site's prefix. */
+    public const TABLE = 'meta_writer_suggestions';
+
     public function __construct(private readonly \wpdb $db)
     {
     }
 
     public function table(): string
     {
-        return $this->db->prefix . 'meta_writer_suggestions';
+        return $this->db->prefix . self::TABLE;
     }
 
     public function insert(array $row): int

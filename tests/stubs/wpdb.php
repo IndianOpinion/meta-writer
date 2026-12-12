@@ -9,6 +9,7 @@ declare(strict_types=1);
 class wpdb
 {
     public string $prefix = 'wp_';
+    public string $base_prefix = 'wp_';
     public string $options = 'wp_options';
     public string $posts = 'wp_posts';
     public string $postmeta = 'wp_postmeta';
@@ -20,10 +21,19 @@ class wpdb
     public function __construct(public mysqli $dbh, string $prefix = 'wp_')
     {
         $this->prefix = $prefix;
+        $this->base_prefix = $prefix;
         $this->options = $prefix . 'options';
         $this->posts = $prefix . 'posts';
         $this->postmeta = $prefix . 'postmeta';
         $this->sitemeta = $prefix . 'sitemeta';
+    }
+
+    /** As core: the main site uses the base prefix, site N uses base_prefix . N . '_'. */
+    public function get_blog_prefix(?int $blog_id = null): string
+    {
+        $blog_id ??= WpState::$blog;
+
+        return $blog_id > 1 ? $this->base_prefix . $blog_id . '_' : $this->base_prefix;
     }
 
     public function prepare(string $query, mixed ...$args): ?string

@@ -10,6 +10,7 @@ use IndianOpinion\MetaWriter\Container;
 use IndianOpinion\MetaWriter\Exception\TargetUnavailableException;
 use IndianOpinion\MetaWriter\Frontend\FallbackOutput;
 use IndianOpinion\MetaWriter\KillSwitch;
+use IndianOpinion\MetaWriter\Plugin;
 use IndianOpinion\MetaWriter\Reason;
 use IndianOpinion\MetaWriter\Settings;
 use IndianOpinion\MetaWriter\Tests\Support\TestCase;
@@ -162,6 +163,25 @@ final class AdapterTest extends TestCase
         $this->rebuild();
         $this->assertSame(Reason::DISABLED, $this->c->generator->generate(1, ['dry_run' => false])->reason);
         restore_current_blog();
+    }
+
+    /** Issue #27: deleting a site on multisite drops this plugin's table for that site. */
+    public function testDeletingASiteDropsItsSuggestionsTable(): void
+    {
+        \WpState::$multisite = true;
+        $wpdb = (new \ReflectionClass(\wpdb::class))->newInstanceWithoutConstructor();
+        $GLOBALS['wpdb'] = $wpdb;
+        try {
+            Plugin::boot(META_WRITER_FILE);
+            // Core passes the site's own tables and the site ID (wp_uninitialize_site).
+            $tables = apply_filters('wpmu_drop_tables', ['posts' => 'wp_3_posts', 'options' => 'wp_3_options'], 3);
+            $this->assertContains('wp_3_meta_writer_suggestions', $tables);
+            $this->assertContains('wp_3_posts', $tables, 'core tables kept');
+            $this->assertNotContains('wp_meta_writer_suggestions', $tables, 'never the main site table');
+            $this->assertNotContains('wp_2_meta_writer_suggestions', $tables, 'never another site');
+        } finally {
+            unset($GLOBALS['wpdb']);
+        }
     }
 
     /** T62, section 6.5 */

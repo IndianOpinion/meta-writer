@@ -31,6 +31,30 @@ final class Plugin
         register_deactivation_hook($file, [self::class, 'deactivate']);
         add_action('plugins_loaded', [self::class, 'init']);
         add_action('wp_initialize_site', [self::class, 'onNewSite'], 20);
+        add_filter('wpmu_drop_tables', [self::class, 'dropTables'], 10, 2);
+    }
+
+    /**
+     * Deleting a site on multisite drops the tables core lists here; add
+     * this plugin's per-site table so it goes with the site. Uninstall
+     * cannot do it later: a deleted site is no longer in get_sites().
+     *
+     * @param array<int|string, string> $tables
+     *
+     * @return array<int|string, string>
+     */
+    public static function dropTables(array $tables, int $siteId = 0): array
+    {
+        global $wpdb;
+        if (!$wpdb instanceof \wpdb || $siteId <= 0) {
+            return $tables;
+        }
+        $table = $wpdb->get_blog_prefix($siteId) . WpdbSuggestionStore::TABLE;
+        if (!in_array($table, $tables, true)) {
+            $tables[WpdbSuggestionStore::TABLE] = $table;
+        }
+
+        return $tables;
     }
 
     public static function init(): void
