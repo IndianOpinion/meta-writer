@@ -18,6 +18,12 @@ class WP_Post
     public string $post_type = 'post';
 }
 
+class WP_User
+{
+    public int $ID = 0;
+    public string $user_email = '';
+}
+
 class WP_Error
 {
     /** @var array<string, list<string>> */

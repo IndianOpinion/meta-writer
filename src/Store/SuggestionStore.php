@@ -49,6 +49,17 @@ interface SuggestionStore
 
     public function deleteForPost(int $postId): int;
 
+    /**
+     * Suggestions this user requested or decided, oldest first, trashed
+     * posts included (personal-data export).
+     *
+     * @return list<Suggestion>
+     */
+    public function forUser(int $userId, int $page, int $perPage): array;
+
+    /** Set created_by and decided_by to 0 where they name this user (personal-data erasure). Rows changed. */
+    public function anonymiseUser(int $userId): int;
+
     /** @return array<string, int> status => count, trashed posts excluded */
     public function countByStatus(): array;
 

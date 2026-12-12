@@ -116,4 +116,27 @@ final class WpdbStoresTest extends DbTestCase
         $store->drop();
         $this->assertNull($this->db->get_var("SHOW TABLES LIKE 'wp_meta_writer_suggestions'"));
     }
+
+    /** Issue #20: the export and erasure queries against SQL. */
+    public function testForUserAndAnonymiseUser(): void
+    {
+        $store = new WpdbSuggestionStore($this->db);
+        $store->install();
+        $base = ['fields' => 'title', 'title' => 'T', 'description' => '', 'status' => Status::PENDING, 'created_at' => 1_780_000_000];
+        $a = $store->insert(['post_id' => 5, 'created_by' => 2] + $base);
+        $b = $store->insert(['post_id' => 6, 'created_by' => 3, 'decided_by' => 2] + $base);
+        $c = $store->insert(['post_id' => 7, 'created_by' => 3] + $base);
+
+        $this->assertSame([$a, $b], array_map(static fn ($s): int => $s->id, $store->forUser(2, 1, 100)));
+        $this->assertSame([$b], array_map(static fn ($s): int => $s->id, $store->forUser(2, 2, 1)));
+        $this->assertSame([], $store->forUser(0, 1, 100));
+
+        $this->assertSame(2, $store->anonymiseUser(2));
+        $this->assertSame(0, $store->find($a)?->createdBy);
+        $this->assertSame(0, $store->find($b)?->decidedBy);
+        $this->assertSame(3, $store->find($b)?->createdBy);
+        $this->assertSame(3, $store->find($c)?->createdBy);
+        $this->assertSame([], $store->forUser(2, 1, 100));
+        $store->drop();
+    }
 }

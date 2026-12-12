@@ -50,6 +50,7 @@ final class Plugin
             GenQueue::registerType([self::class, 'handleQueuedJob']);
         });
         add_action('admin_init', [self::class, 'privacyText']);
+        (new Privacy($c))->register();
         add_action('switch_blog', static function (): void {
             Container::set(null);
         });
