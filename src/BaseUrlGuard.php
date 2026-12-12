@@ -122,7 +122,7 @@ final class BaseUrlGuard
                 restore_error_handler();
             }
             foreach (is_array($v6) ? $v6 : [] as $record) {
-                if (is_array($record) && isset($record['ipv6']) && is_string($record['ipv6'])) {
+                if (isset($record['ipv6']) && is_string($record['ipv6'])) {
                     $ips[] = $record['ipv6'];
                 }
             }
