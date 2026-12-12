@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IndianOpinion\MetaWriter\Tests\Support;
 
+use IndianOpinion\MetaWriter\BaseUrlGuard;
 use IndianOpinion\MetaWriter\Container;
 use IndianOpinion\MetaWriter\Settings;
 use IndianOpinion\MetaWriter\Suggestion;
@@ -34,6 +35,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         \WpState::$editable[self::AUTHOR] = [];
         \WpState::$user = self::EDITOR;
         update_option(Settings::OPTION, ['model' => 'test/model', 'api_key' => 'test-key-0123456789']);
+        // No DNS in tests: names under .internal resolve to a private address, others to a public one.
+        BaseUrlGuard::resolveWith(static fn (string $host): array => str_ends_with($host, '.internal') ? ['10.0.0.7'] : ['93.184.215.14']);
         $this->caller = new FakeCaller();
         $caller = $this->caller;
         add_filter('meta_writer_caller', static fn () => $caller);
@@ -43,6 +46,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     protected function tearDown(): void
     {
         Container::set(null);
+        BaseUrlGuard::resolveWith(null);
     }
 
     protected function rebuild(): void
