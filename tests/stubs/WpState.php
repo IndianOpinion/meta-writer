@@ -33,6 +33,8 @@ final class WpState
     public static bool $multisite = false;
     public static bool $singular = false;
     public static int $queried = 0;
+    /** @var list<int> posts whose password this visitor has entered */
+    public static array $passwordEntered = [];
     /** @var list<string> */
     public static array $metaWrites = [];
     /** @var array<string, array<string, mixed>> full route pattern => register_rest_route() args */
@@ -55,6 +57,7 @@ final class WpState
         self::$multisite = false;
         self::$singular = false;
         self::$queried = 0;
+        self::$passwordEntered = [];
         self::$metaWrites = [];
         self::$routes = [];
     }
