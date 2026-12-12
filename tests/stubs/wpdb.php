@@ -144,3 +144,39 @@ class wpdb
         return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
     }
 }
+
+/**
+ * A wpdb with no connection for unit tests: queries do nothing, and get_col()
+ * answers "SELECT option_name ... LIKE 'prefix%'" from the stub's options.
+ */
+class MemoryOptionsWpdb extends wpdb
+{
+    public function __construct()
+    {
+    }
+
+    public function prepare(string $query, mixed ...$args): ?string
+    {
+        return str_replace('%s', "'" . (string) ($args[0] ?? '') . "'", $query);
+    }
+
+    public function query(string $sql): int|bool
+    {
+        return 0;
+    }
+
+    public function esc_like(string $text): string
+    {
+        return $text;
+    }
+
+    /** @return list<string> */
+    public function get_col(?string $sql, int $x = 0): array
+    {
+        if (preg_match("/LIKE '([^%']*)%'/", (string) $sql, $m) !== 1) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map('strval', array_keys(WpState::$options[WpState::$blog] ?? [])), static fn (string $k): bool => str_starts_with($k, $m[1])));
+    }
+}

@@ -164,6 +164,25 @@ final class AdapterTest extends TestCase
         restore_current_blog();
     }
 
+    /** Issue #23: uninstall removes the admin screens' per-user transients and their timeouts. */
+    public function testUninstallRemovesTheAdminTransients(): void
+    {
+        foreach (['meta_writer_dry_5', 'meta_writer_post_msg_5', 'meta_writer_review_msg_5', 'meta_writer_settings_errors_5'] as $name) {
+            set_transient($name, ['x'], 900);
+            update_option('_transient_timeout_' . $name, time() + 900);
+        }
+        set_transient('other_plugin_dry_5', ['kept'], 900);
+        $GLOBALS['wpdb'] = new \MemoryOptionsWpdb();
+        try {
+            Uninstaller::site();
+        } finally {
+            unset($GLOBALS['wpdb']);
+        }
+        $left = array_filter(array_map('strval', array_keys(\WpState::$options[1] ?? [])), static fn (string $k): bool => str_contains($k, 'meta_writer'));
+        $this->assertSame([], array_values($left));
+        $this->assertSame(['kept'], get_transient('other_plugin_dry_5'));
+    }
+
     /** T62, section 6.5 */
     public function testUninstallRemovesOwnDataAndLeavesSeoKeys(): void
     {

@@ -123,6 +123,9 @@ function set_transient(string $name, mixed $value, int $ttl = 0): bool
 
 function delete_transient(string $name): bool
 {
+    // As core without an object cache: the value row and its timeout row.
+    delete_option('_transient_timeout_' . $name);
+
     return delete_option('_transient_' . $name);
 }
 
