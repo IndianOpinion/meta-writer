@@ -142,7 +142,9 @@ All writes use the WordPress meta API. meta-writer never writes another plugin's
 | `wp meta-writer status` | Target, detected SEO plugins, kill switch, cap used and left, counts, last run. |
 | `wp meta-writer kill on\|off` | Reports when the constant overrides it. |
 | `wp meta-writer migrate-target --to=<adapter> [--yes]` | Copy fallback values into empty fields of an SEO plugin. |
-| `wp meta-writer purge [--older-than=<days>] [--yes]` | Remove old rejected, failed, superseded and stale rows. |
+| `wp meta-writer purge [--older-than=<days>] [--yes]` | Remove old rejected, failed, superseded and stale rows. `--older-than` is a whole number of days from 1 to 3650, as on the settings screen; anything else is an error and nothing is removed. |
+
+Without the global `--user` flag, WP-CLI is trusted like the shell it runs in. With `--user=<login>`, the commands that change state check that user's capability, as the admin screens do: `kill`, `purge`, `migrate-target` and `generate` without IDs need the settings capability (`manage_options` by default); `generate <id>...` needs the generate capability and `edit_post` on each post; `accept`, `reject` and `revert` need the review capability (and `edit_post` on the post, as before). A user without it gets an error, exit code 1, and nothing changes.
 
 Exit codes: 0 success, 1 error, 2 stopped by the cap, the kill switch or a spend deny, so a cron script can tell "nothing more allowed today" from a fault.
 
