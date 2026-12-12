@@ -7,9 +7,11 @@ namespace IndianOpinion\MetaWriter\Tests\Unit;
 use IndianOpinion\MetaWriter\Adapter\AdapterRegistry;
 use IndianOpinion\MetaWriter\Adapter\MetaKeyAdapter;
 use IndianOpinion\MetaWriter\Container;
+use IndianOpinion\MetaWriter\Cron;
 use IndianOpinion\MetaWriter\Exception\TargetUnavailableException;
 use IndianOpinion\MetaWriter\Frontend\FallbackOutput;
 use IndianOpinion\MetaWriter\KillSwitch;
+use IndianOpinion\MetaWriter\Plugin;
 use IndianOpinion\MetaWriter\Reason;
 use IndianOpinion\MetaWriter\Settings;
 use IndianOpinion\MetaWriter\Tests\Support\TestCase;
@@ -162,6 +164,34 @@ final class AdapterTest extends TestCase
         $this->rebuild();
         $this->assertSame(Reason::DISABLED, $this->c->generator->generate(1, ['dry_run' => false])->reason);
         restore_current_blog();
+    }
+
+    /** Issue #22: network deactivation clears the plugin's cron on every site, not only the main one. */
+    public function testNetworkDeactivationClearsCronOnEverySite(): void
+    {
+        \WpState::$multisite = true;
+        update_option(Settings::OPTION, ['model' => 'm']);
+        switch_to_blog(2);
+        update_option(Settings::OPTION, ['model' => 'm']);
+        restore_current_blog();
+        foreach ([1, 2] as $blog) {
+            switch_to_blog($blog);
+            Cron::schedule();
+            wp_schedule_single_event(time() + 60, Cron::SINGLE, [5]);
+            $this->assertNotFalse(wp_next_scheduled(Cron::CLEANUP), 'scheduled on site ' . $blog);
+            restore_current_blog();
+        }
+
+        // A single-site deactivation (or one site of a network) clears its own site only.
+        Plugin::deactivate(false);
+        $this->assertFalse(wp_next_scheduled(Cron::CLEANUP));
+        switch_to_blog(2);
+        $this->assertNotFalse(wp_next_scheduled(Cron::CLEANUP), 'site 2 untouched by a per-site deactivation');
+        restore_current_blog();
+
+        Plugin::deactivate(true);
+        $this->assertSame([], array_values(array_filter(\WpState::$scheduled, static fn (array $e): bool => str_starts_with($e['hook'], 'meta_writer_'))), 'nothing left on any site');
+        $this->assertSame(1, \WpState::$blog, 'back on the main site');
     }
 
     /** T62, section 6.5 */

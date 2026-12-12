@@ -26,7 +26,7 @@ final class WpState
     /** @var array<int, list<int>> user => post ids they may edit (when absent: all) */
     public static array $editable = [];
     public static int $user = 0;
-    /** @var list<array{time: int, hook: string, args: list<mixed>}> */
+    /** @var list<array{time: int, hook: string, args: list<mixed>, blog?: int}> */
     public static array $scheduled = [];
     /** @var list<int> */
     public static array $cleaned = [];
