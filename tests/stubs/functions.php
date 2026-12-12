@@ -11,6 +11,16 @@ function add_filter(string $hook, callable $cb, int $priority = 10, int $args = 
     return true;
 }
 
+function register_activation_hook(string $file, callable $cb): void
+{
+    add_action('activate_' . basename($file), $cb);
+}
+
+function register_deactivation_hook(string $file, callable $cb): void
+{
+    add_action('deactivate_' . basename($file), $cb);
+}
+
 function add_action(string $hook, callable $cb, int $priority = 10, int $args = 1): bool
 {
     return add_filter($hook, $cb, $priority, $args);
