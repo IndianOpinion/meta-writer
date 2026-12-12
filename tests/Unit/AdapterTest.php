@@ -86,6 +86,44 @@ final class AdapterTest extends TestCase
         $this->assertSame(['title', 'description'], $s->fields);
     }
 
+    /** Issue #25: the fallback head output never shows stored text of a post that is not public. */
+    public function testFallbackOutputSkipsPasswordProtectedAndNonPublicPosts(): void
+    {
+        $this->post(5, ['post_password' => 'secret']);
+        $this->post(6, ['post_status' => 'private']);
+        $this->post(7, ['post_status' => 'draft']);
+        $this->post(8);
+        foreach ([5, 6, 7, 8] as $id) {
+            update_post_meta($id, '_meta_writer_title', 'Stored title ' . $id);
+            update_post_meta($id, '_meta_writer_description', 'Stored description ' . $id);
+        }
+        $out = new FallbackOutput($this->c);
+        \WpState::$singular = true;
+
+        foreach ([5, 6, 7] as $id) {
+            \WpState::$queried = $id;
+            ob_start();
+            $out->printDescription();
+            $this->assertSame('', ob_get_clean(), 'no description for post ' . $id);
+            $this->assertSame('orig', $out->filterTitle('orig'), 'no title for post ' . $id);
+        }
+
+        // Once this visitor has entered the password, the post reads like a public one.
+        \WpState::$passwordEntered = [5];
+        \WpState::$queried = 5;
+        ob_start();
+        $out->printDescription();
+        $this->assertStringContainsString('content="Stored description 5"', (string) ob_get_clean());
+        $this->assertSame('Stored title 5', $out->filterTitle('orig'));
+
+        // A public post is unchanged.
+        \WpState::$queried = 8;
+        ob_start();
+        $out->printDescription();
+        $this->assertStringContainsString('content="Stored description 8"', (string) ob_get_clean());
+        $this->assertSame('Stored title 8', $out->filterTitle('orig'));
+    }
+
     /** T50, case 63 */
     public function testFallbackOutputAndMigration(): void
     {

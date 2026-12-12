@@ -10,8 +10,9 @@ use IndianOpinion\MetaWriter\Field;
 
 /**
  * Head output for the fallback target (case 63). Only on singular views,
- * only when no SEO plugin is active, and it fails open: any error prints
- * nothing extra.
+ * only when no SEO plugin is active, only for a post that anyone may read
+ * (published, and not behind a password this visitor has not entered), and
+ * it fails open: any error prints nothing extra.
  */
 final class FallbackOutput
 {
@@ -39,9 +40,29 @@ final class FallbackOutput
         if ($id <= 0) {
             return '';
         }
+        $post = get_post($id);
+        if (!$post instanceof \WP_Post || !self::isPublic($post)) {
+            return '';
+        }
         $adapter = $this->c->adapters->get(AdapterRegistry::FALLBACK);
 
         return $adapter === null ? '' : trim($adapter->read($id, $field));
+    }
+
+    /**
+     * The stored values are written from the post body, so they are shown
+     * only where the body itself is: a post that is publicly viewable and
+     * not password protected for this visitor. A value generated while the
+     * post was public stays in meta after a password is added or the post
+     * is made private; this keeps it out of the head and the embed title.
+     */
+    private static function isPublic(\WP_Post $post): bool
+    {
+        if (post_password_required($post)) {
+            return false;
+        }
+
+        return is_post_publicly_viewable($post);
     }
 
     public function printDescription(): void

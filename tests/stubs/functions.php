@@ -391,6 +391,26 @@ function get_queried_object_id(): int
     return WpState::$queried;
 }
 
+function post_password_required(mixed $post = null): bool
+{
+    // As core: a password is required until this visitor has entered it
+    // (core checks the post-password cookie; the stub keeps a list).
+    $post = get_post($post);
+    if (!$post instanceof WP_Post || $post->post_password === '') {
+        return false;
+    }
+
+    return !in_array($post->ID, WpState::$passwordEntered, true);
+}
+
+function is_post_publicly_viewable(mixed $post = null): bool
+{
+    // As core for the stub's viewable types: only the publish status is public.
+    $post = get_post($post);
+
+    return $post instanceof WP_Post && $post->post_status === 'publish';
+}
+
 function get_post_types(array $args = [], string $output = 'names'): array
 {
     return ['post' => 'post', 'page' => 'page'];

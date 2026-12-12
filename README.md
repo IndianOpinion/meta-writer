@@ -127,7 +127,7 @@ Where values go:
 | All in One SEO (experimental) | `_aioseo_title` | `_aioseo_description` |
 | Fallback | `_meta_writer_title` | `_meta_writer_description` |
 
-All writes use the WordPress meta API. meta-writer never writes another plugin's own tables. With the fallback target, the plugin prints one `<meta name="description">` and sets the document title on singular views, and stops doing so as soon as an SEO plugin is active (`wp meta-writer migrate-target --to=yoast` then copies the values into empty fields).
+All writes use the WordPress meta API. meta-writer never writes another plugin's own tables. With the fallback target, the plugin prints one `<meta name="description">` and sets the document title on singular views of a publicly viewable post (never for a private or draft post, or a password-protected one whose password the visitor has not entered), and stops doing so as soon as an SEO plugin is active (`wp meta-writer migrate-target --to=yoast` then copies the values into empty fields).
 
 ## WP-CLI
 
