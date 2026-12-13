@@ -184,13 +184,18 @@ final class MemorySuggestionStore implements SuggestionStore
         return $n;
     }
 
+    /** @var list<string> columns the next schema check reports missing (a failed migration) */
+    public array $missing = [];
+    public int $installs = 0;
+
     public function install(): void
     {
+        $this->installs++;
     }
 
     public function missingColumns(): array
     {
-        return [];
+        return $this->missing;
     }
 
     public function drop(): void
