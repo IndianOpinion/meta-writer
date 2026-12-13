@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IndianOpinion\MetaWriter;
 
+use IndianOpinion\MetaWriter\Caller\CallerFactory;
 use IndianOpinion\MetaWriter\Store\WpdbCounterStore;
 use IndianOpinion\MetaWriter\Store\WpdbSuggestionStore;
 
@@ -17,7 +18,11 @@ final class Uninstaller
         Plugin::DB_VERSION_OPTION, Plugin::SCHEMA_OPTION, Cron::BULK_OPTION,
     ];
 
-    /** Every transient the plugin sets starts with this. */
+    /**
+     * Every transient the plugin sets starts with this, including the model
+     * library's state (CallerFactory::STORE_PREFIX), which is a plain
+     * transient on a single site and a site transient on multisite.
+     */
     public const TRANSIENT_PREFIX = 'meta_writer_';
 
     public static function run(): void
@@ -29,6 +34,7 @@ final class Uninstaller
                 restore_current_blog();
             }
             delete_site_option(KillSwitch::NETWORK_OPTION);
+            self::deleteSiteTransients();
 
             return;
         }
@@ -74,6 +80,20 @@ final class Uninstaller
         $names = $wpdb->get_col((string) $wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like($prefix) . '%'));
         foreach (is_array($names) ? $names : [] as $name) {
             delete_transient(substr((string) $name, strlen('_transient_')));
+        }
+    }
+
+    /** Multisite: the model library keeps its state in network-wide site transients. */
+    private static function deleteSiteTransients(): void
+    {
+        global $wpdb;
+        if (!$wpdb instanceof \wpdb) {
+            return;
+        }
+        $prefix = '_site_transient_' . CallerFactory::STORE_PREFIX . '.';
+        $names = $wpdb->get_col((string) $wpdb->prepare("SELECT meta_key FROM {$wpdb->sitemeta} WHERE meta_key LIKE %s", $wpdb->esc_like($prefix) . '%'));
+        foreach (is_array($names) ? $names : [] as $name) {
+            delete_site_transient(substr((string) $name, strlen('_site_transient_')));
         }
     }
 }

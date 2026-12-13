@@ -129,6 +129,29 @@ function delete_transient(string $name): bool
     return delete_option('_transient_' . $name);
 }
 
+/** Present so the WordPress transport can be built; the tests never send a request. */
+function wp_remote_post(string $url, array $args = []): never
+{
+    throw new LogicException('No network in tests: ' . $url);
+}
+
+function get_site_transient(string $name): mixed
+{
+    return get_site_option('_site_transient_' . $name);
+}
+
+function set_site_transient(string $name, mixed $value, int $ttl = 0): bool
+{
+    return update_site_option('_site_transient_' . $name, $value);
+}
+
+function delete_site_transient(string $name): bool
+{
+    delete_site_option('_site_transient_timeout_' . $name);
+
+    return delete_site_option('_site_transient_' . $name);
+}
+
 function get_post(mixed $post = null): ?WP_Post
 {
     if ($post instanceof WP_Post) {

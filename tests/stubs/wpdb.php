@@ -153,6 +153,7 @@ class MemoryOptionsWpdb extends wpdb
 {
     public function __construct()
     {
+        $this->sitemeta = 'wp_sitemeta';
     }
 
     public function prepare(string $query, mixed ...$args): ?string
@@ -177,6 +178,8 @@ class MemoryOptionsWpdb extends wpdb
             return [];
         }
 
-        return array_values(array_filter(array_map('strval', array_keys(WpState::$options[WpState::$blog] ?? [])), static fn (string $k): bool => str_starts_with($k, $m[1])));
+        $names = str_contains((string) $sql, (string) $this->sitemeta) ? array_keys(WpState::$siteOptions) : array_keys(WpState::$options[WpState::$blog] ?? []);
+
+        return array_values(array_filter(array_map('strval', $names), static fn (string $k): bool => str_starts_with($k, $m[1])));
     }
 }

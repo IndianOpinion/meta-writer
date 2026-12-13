@@ -19,6 +19,13 @@ use IndianOpinion\MetaWriter\Settings;
  */
 final class CallerFactory
 {
+    /**
+     * Key prefix for the library's cooldown, failure, hold and counter
+     * state. The library default is shared by every plugin that keeps it,
+     * so one plugin's failures would put another's route on cooldown.
+     */
+    public const STORE_PREFIX = 'meta_writer_llm';
+
     public function __construct(private readonly Settings $settings)
     {
     }
@@ -90,7 +97,9 @@ final class CallerFactory
             $routes[] = Route::to($provider, $fallback);
         }
 
-        return Client::create(Chain::of(...$routes), new WordPressTransport())
+        $client = Client::create(Chain::of(...$routes), new WordPressTransport())
             ->withStore(new WordPressTransientStore());
+
+        return $client->withOptions($client->options()->withStoreKeyPrefix(self::STORE_PREFIX));
     }
 }

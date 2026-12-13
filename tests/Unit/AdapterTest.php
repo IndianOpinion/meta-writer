@@ -183,6 +183,37 @@ final class AdapterTest extends TestCase
         $this->assertSame(['kept'], get_transient('other_plugin_dry_5'));
     }
 
+    /** Issue #28: uninstall removes the model library's state under meta-writer's prefix, and nobody else's. */
+    public function testUninstallRemovesTheModelLibraryStateOnly(): void
+    {
+        // Single site: plain transients.
+        set_transient('meta_writer_llm.f.route1', 2);
+        update_option('_transient_timeout_meta_writer_llm.f.route1', time() + 600);
+        set_transient('llmjson.f.route1', 2);
+        $GLOBALS['wpdb'] = new \MemoryOptionsWpdb();
+        try {
+            Uninstaller::run();
+            $this->assertFalse(get_transient('meta_writer_llm.f.route1'));
+            $this->assertFalse(get_option('_transient_timeout_meta_writer_llm.f.route1'));
+            $this->assertSame(2, get_transient('llmjson.f.route1'), 'another plugin\'s state is kept');
+
+            // Multisite: network-wide site transients.
+            \WpState::$multisite = true;
+            update_option(Settings::OPTION, ['model' => 'm']);
+            set_site_transient('meta_writer_llm.c.route1', 1797109299);
+            update_site_option('_site_transient_timeout_meta_writer_llm.c.route1', 1797109299);
+            set_site_transient('meta_writer_llm.h.provider1', 1);
+            set_site_transient('llmjson.c.route1', 1797109299);
+            Uninstaller::run();
+            $this->assertFalse(get_site_transient('meta_writer_llm.c.route1'));
+            $this->assertFalse(get_site_option('_site_transient_timeout_meta_writer_llm.c.route1'));
+            $this->assertFalse(get_site_transient('meta_writer_llm.h.provider1'));
+            $this->assertSame(1797109299, get_site_transient('llmjson.c.route1'), 'another plugin\'s state is kept');
+        } finally {
+            unset($GLOBALS['wpdb']);
+        }
+    }
+
     /** T62, section 6.5 */
     public function testUninstallRemovesOwnDataAndLeavesSeoKeys(): void
     {
