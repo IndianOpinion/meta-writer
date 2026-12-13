@@ -37,6 +37,9 @@ final class Plugin
     {
         $c = Container::get();
         self::maybeUpgrade($c);
+        if (Settings::migrateKey()) {
+            $c->settings->flush();
+        }
 
         (new Cron($c))->register();
         (new FallbackOutput($c))->register();

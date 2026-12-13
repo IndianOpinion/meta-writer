@@ -11,10 +11,15 @@ namespace IndianOpinion\MetaWriter;
  * upper-cased key (for example META_WRITER_DAILY_CAP). The API key reads
  * META_WRITER_API_KEY. Invalid values are rejected on save with a message,
  * never silently clamped (PRD section 7).
+ *
+ * The settings option is autoloaded. The API key is kept apart in its own
+ * option with autoload off, so the secret is not in alloptions (or an
+ * object cache dump of it) on every request.
  */
 final class Settings
 {
     public const OPTION = 'meta_writer_settings';
+    public const KEY_OPTION = 'meta_writer_api_key';
 
     public const TITLE_RANGE = [10, 120];
     public const DESCRIPTION_RANGE = [50, 320];
@@ -85,9 +90,7 @@ final class Settings
         if ($this->cache !== null) {
             return $this->cache;
         }
-        $stored = get_option(self::OPTION, []);
-        $stored = is_array($stored) ? $stored : [];
-        $values = array_merge(self::defaults(), array_intersect_key($stored, self::defaults()));
+        $values = self::stored();
         foreach (array_keys($values) as $key) {
             $constant = self::constantName($key);
             if (defined($constant)) {
@@ -97,6 +100,62 @@ final class Settings
         $this->cache = $values;
 
         return $values;
+    }
+
+    /**
+     * Stored values over the defaults, the key read from its own option.
+     * A key still inside the settings option (stored by 0.1.0) is used
+     * until migrateKey() moves it.
+     *
+     * @return array<string, mixed>
+     */
+    private static function stored(): array
+    {
+        $stored = get_option(self::OPTION, []);
+        $stored = is_array($stored) ? $stored : [];
+        $values = array_merge(self::defaults(), array_intersect_key($stored, self::defaults()));
+        $key = get_option(self::KEY_OPTION, false);
+        if (is_string($key)) {
+            $values['api_key'] = $key;
+        }
+
+        return $values;
+    }
+
+    /**
+     * Store validated values: the key in its own option with autoload off,
+     * everything else in the autoloaded settings option.
+     *
+     * @param array<string, mixed> $values
+     */
+    public function save(array $values): void
+    {
+        $key = is_scalar($values['api_key'] ?? null) ? (string) $values['api_key'] : '';
+        unset($values['api_key']);
+        if ($key === '') {
+            delete_option(self::KEY_OPTION);
+        } else {
+            update_option(self::KEY_OPTION, $key, false);
+        }
+        update_option(self::OPTION, $values, true);
+        $this->flush();
+    }
+
+    /** Move a key stored inside the settings option to its own option. True when something moved. */
+    public static function migrateKey(): bool
+    {
+        $stored = get_option(self::OPTION, []);
+        if (!is_array($stored) || !array_key_exists('api_key', $stored)) {
+            return false;
+        }
+        $legacy = is_scalar($stored['api_key']) ? (string) $stored['api_key'] : '';
+        unset($stored['api_key']);
+        if ($legacy !== '' && get_option(self::KEY_OPTION, false) === false) {
+            add_option(self::KEY_OPTION, $legacy, '', false);
+        }
+        update_option(self::OPTION, $stored, true);
+
+        return true;
     }
 
     public function get(string $key): mixed
@@ -169,9 +228,7 @@ final class Settings
      */
     public function validate(array $input, ?array $publicTypes = null): array
     {
-        $current = get_option(self::OPTION, []);
-        $current = is_array($current) ? $current : [];
-        $out = array_merge(self::defaults(), array_intersect_key($current, self::defaults()));
+        $out = self::stored();
         $errors = [];
 
         $ints = [

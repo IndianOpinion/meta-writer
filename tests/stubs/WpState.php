@@ -33,6 +33,8 @@ final class WpState
     public static bool $multisite = false;
     public static bool $singular = false;
     public static int $queried = 0;
+    /** @var array<int, array<string, bool>> blog => option => autoloaded */
+    public static array $autoload = [];
     /** @var list<string> */
     public static array $metaWrites = [];
     /** @var array<string, array<string, mixed>> full route pattern => register_rest_route() args */
@@ -55,6 +57,7 @@ final class WpState
         self::$multisite = false;
         self::$singular = false;
         self::$queried = 0;
+        self::$autoload = [];
         self::$metaWrites = [];
         self::$routes = [];
     }
