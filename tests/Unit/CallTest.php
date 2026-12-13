@@ -369,4 +369,46 @@ final class CallTest extends TestCase
         $this->rebuild();
         $this->assertNull($this->c->callers->make());
     }
+
+    /** Issue #36: the API key is kept in its own option with autoload off, and old installs are migrated. */
+    public function testApiKeyIsStoredOutsideTheAutoloadedSettings(): void
+    {
+        $settings = new \IndianOpinion\MetaWriter\Settings();
+        [$values, $errors] = $settings->validate(['api_key' => 'sk-canary-0123456789', 'model' => 'm']);
+        $this->assertSame([], $errors);
+        $settings->save($values);
+        $stored = get_option(\IndianOpinion\MetaWriter\Settings::OPTION);
+        $this->assertIsArray($stored);
+        $this->assertArrayNotHasKey('api_key', $stored);
+        $this->assertStringNotContainsString('sk-canary', (string) json_encode($stored));
+        $this->assertTrue(\WpState::$autoload[1][\IndianOpinion\MetaWriter\Settings::OPTION]);
+        $this->assertSame('sk-canary-0123456789', get_option(\IndianOpinion\MetaWriter\Settings::KEY_OPTION));
+        $this->assertFalse(\WpState::$autoload[1][\IndianOpinion\MetaWriter\Settings::KEY_OPTION]);
+        $this->assertSame('sk-canary-0123456789', $settings->apiKey());
+
+        // An empty submission keeps the key; "remove" deletes the option.
+        [$values] = $settings->validate(['api_key' => '', 'model' => 'm2']);
+        $settings->save($values);
+        $this->assertSame('sk-canary-0123456789', $settings->apiKey());
+        [$values] = $settings->validate(['api_key_clear' => '1']);
+        $settings->save($values);
+        $this->assertFalse(get_option(\IndianOpinion\MetaWriter\Settings::KEY_OPTION));
+        $this->assertSame('', $settings->apiKey());
+    }
+
+    public function testAKeyStoredInsideTheSettingsIsMovedOut(): void
+    {
+        // setUp stored the key inside the settings option, as 0.1.0 did.
+        $this->assertSame('test-key-0123456789', $this->c->settings->apiKey());
+        $this->assertTrue(\IndianOpinion\MetaWriter\Settings::migrateKey());
+        $this->c->settings->flush();
+        $stored = get_option(\IndianOpinion\MetaWriter\Settings::OPTION);
+        $this->assertIsArray($stored);
+        $this->assertArrayNotHasKey('api_key', $stored);
+        $this->assertSame('test/model', $stored['model']);
+        $this->assertSame('test-key-0123456789', get_option(\IndianOpinion\MetaWriter\Settings::KEY_OPTION));
+        $this->assertFalse(\WpState::$autoload[1][\IndianOpinion\MetaWriter\Settings::KEY_OPTION]);
+        $this->assertSame('test-key-0123456789', $this->c->settings->apiKey());
+        $this->assertFalse(\IndianOpinion\MetaWriter\Settings::migrateKey(), 'nothing left to move');
+    }
 }

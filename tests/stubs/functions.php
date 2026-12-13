@@ -71,6 +71,9 @@ function get_option(string $name, mixed $default = false): mixed
 function update_option(string $name, mixed $value, mixed $autoload = null): bool
 {
     WpState::$options[WpState::$blog][$name] = $value;
+    if ($autoload !== null) {
+        WpState::$autoload[WpState::$blog][$name] = in_array($autoload, [true, 'yes', 'on'], true);
+    }
 
     return true;
 }
@@ -81,6 +84,7 @@ function add_option(string $name, mixed $value = '', string $deprecated = '', mi
         return false;
     }
     WpState::$options[WpState::$blog][$name] = $value;
+    WpState::$autoload[WpState::$blog][$name] = in_array($autoload, [true, 'yes', 'on'], true);
 
     return true;
 }

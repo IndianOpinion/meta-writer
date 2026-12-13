@@ -13,7 +13,7 @@ use IndianOpinion\MetaWriter\Store\WpdbSuggestionStore;
 final class Uninstaller
 {
     public const OPTIONS = [
-        Settings::OPTION, KillSwitch::OPTION, Log::OPTION, Runner::LAST_RUN_OPTION,
+        Settings::OPTION, Settings::KEY_OPTION, KillSwitch::OPTION, Log::OPTION, Runner::LAST_RUN_OPTION,
         Plugin::DB_VERSION_OPTION, Plugin::SCHEMA_OPTION, Cron::BULK_OPTION,
     ];
 

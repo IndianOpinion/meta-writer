@@ -67,8 +67,7 @@ final class SettingsPage
         }
         $public = array_values(get_post_types(['public' => true]));
         [$values, $errors] = $this->c->settings->validate($input, array_map('strval', $public));
-        update_option(Settings::OPTION, $values, true);
-        $this->c->settings->flush();
+        $this->c->settings->save($values);
         set_transient('meta_writer_settings_errors_' . get_current_user_id(), $errors, 300);
         $this->back(['saved' => $errors === [] ? '1' : '0']);
     }

@@ -103,7 +103,7 @@ Every setting can also be fixed by a constant, `META_WRITER_` plus the key in ca
 | `provider` | `openrouter` | `openrouter`, `openai` or `generic` |
 | `model` / `fallback_model` | empty | Model ids; the fallback is tried by the library when the first fails |
 | `base_url` | empty | For `generic` only |
-| API key | empty | `META_WRITER_API_KEY` is preferred; the screen shows the last four characters only |
+| API key | empty | `META_WRITER_API_KEY` is preferred; the screen shows the last four characters only. A key saved on the screen is kept in its own option, `meta_writer_api_key`, with autoload off |
 | Kill switch | off | Settings screen, `wp meta-writer kill on`, or `META_WRITER_DISABLED` |
 
 ## How it works
