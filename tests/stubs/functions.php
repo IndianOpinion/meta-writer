@@ -251,6 +251,20 @@ function user_can(mixed $user, string $cap, mixed ...$args): bool
     return in_array($cap, $caps, true);
 }
 
+function get_user_by(string $field, int|string $value): WP_User|false
+{
+    // The stub knows users by the email "user<ID>@example.test" for every ID with caps.
+    if ($field === 'email' && preg_match('/^user(\d+)@example\.test$/', (string) $value, $m) === 1 && isset(WpState::$caps[(int) $m[1]])) {
+        $user = new WP_User();
+        $user->ID = (int) $m[1];
+        $user->user_email = (string) $value;
+
+        return $user;
+    }
+
+    return false;
+}
+
 function current_user_can(string $cap, mixed ...$args): bool
 {
     return user_can(WpState::$user, $cap, ...$args);

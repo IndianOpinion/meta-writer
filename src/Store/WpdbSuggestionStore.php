@@ -148,6 +148,43 @@ final class WpdbSuggestionStore implements SuggestionStore
         return is_int($result) ? $result : 0;
     }
 
+    public function forUser(int $userId, int $page, int $perPage): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+        $perPage = max(1, min(500, $perPage));
+        $rows = $this->db->get_results($this->db->prepare(
+            'SELECT * FROM ' . $this->table() . ' WHERE created_by = %d OR decided_by = %d ORDER BY id ASC LIMIT %d OFFSET %d',
+            $userId,
+            $userId,
+            $perPage,
+            (max(1, $page) - 1) * $perPage,
+        ), ARRAY_A);
+        $items = [];
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            if (is_array($row)) {
+                $items[] = self::hydrate($row);
+            }
+        }
+
+        return $items;
+    }
+
+    public function anonymiseUser(int $userId): int
+    {
+        if ($userId <= 0) {
+            return 0;
+        }
+        $n = 0;
+        foreach (['created_by', 'decided_by'] as $column) {
+            $result = $this->db->query((string) $this->db->prepare('UPDATE ' . $this->table() . ' SET ' . $column . ' = 0 WHERE ' . $column . ' = %d', $userId));
+            $n += is_int($result) ? $result : 0;
+        }
+
+        return $n;
+    }
+
     public function countByStatus(): array
     {
         $rows = $this->db->get_results(

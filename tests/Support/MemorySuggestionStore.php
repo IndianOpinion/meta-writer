@@ -146,6 +146,30 @@ final class MemorySuggestionStore implements SuggestionStore
         return $n;
     }
 
+    public function forUser(int $userId, int $page, int $perPage): array
+    {
+        $rows = &$this->blog();
+        $mine = array_values(array_filter($rows, static fn (array $r): bool => $userId > 0 && ((int) $r['created_by'] === $userId || (int) $r['decided_by'] === $userId)));
+
+        return array_values(array_map([WpdbSuggestionStore::class, 'hydrate'], array_slice($mine, (max(1, $page) - 1) * $perPage, $perPage)));
+    }
+
+    public function anonymiseUser(int $userId): int
+    {
+        $rows = &$this->blog();
+        $n = 0;
+        foreach ($rows as $id => $row) {
+            foreach (['created_by', 'decided_by'] as $column) {
+                if ($userId > 0 && (int) $row[$column] === $userId) {
+                    $rows[$id][$column] = 0;
+                    $n++;
+                }
+            }
+        }
+
+        return $n;
+    }
+
     public function countByStatus(): array
     {
         $out = [];

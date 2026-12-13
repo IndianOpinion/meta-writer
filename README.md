@@ -172,6 +172,7 @@ meta-writer is not supported as a must-use plugin. To pin its settings in code, 
 - The wrong-script check knows Latin, Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Odia, Arabic, Cyrillic and CJK. Other languages are not checked.
 - If the site time zone changes mid-day, that one day's counter may start fresh early or late.
 - Post text goes to the model provider you configure. Private, draft and password-protected posts are excluded by default.
+- Suggestion rows record which user requested and which user decided them. Tools, Export Personal Data lists those rows for a user; Erase Personal Data removes the user from them and keeps the suggested text.
 
 ## FAQ
 
