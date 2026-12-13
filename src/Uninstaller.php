@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IndianOpinion\MetaWriter;
 
+use IndianOpinion\MetaWriter\Admin\Notices;
 use IndianOpinion\MetaWriter\Store\WpdbCounterStore;
 use IndianOpinion\MetaWriter\Store\WpdbSuggestionStore;
 
@@ -45,6 +46,10 @@ final class Uninstaller
         }
         foreach (self::OPTIONS as $option) {
             delete_option($option);
+        }
+        if ($wpdb instanceof \wpdb) {
+            // Per-user, per-site dismissals of admin notices (user options).
+            delete_metadata('user', 0, $wpdb->get_blog_prefix() . Notices::DISMISSED_OPTION, '', true);
         }
 
         $keys = [Provenance::META_KEY, '_meta_writer_skip'];

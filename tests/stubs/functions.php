@@ -251,6 +251,39 @@ function user_can(mixed $user, string $cap, mixed ...$args): bool
     return in_array($cap, $caps, true);
 }
 
+function get_user_option(string $option, int $user = 0): mixed
+{
+    // User options are per site, as core prefixes them with the blog prefix.
+    return WpState::$userOptions[WpState::$blog][$user][$option] ?? false;
+}
+
+function update_user_option(int $user, string $option, mixed $value, bool $global = false): bool
+{
+    WpState::$userOptions[WpState::$blog][$user][$option] = $value;
+
+    return true;
+}
+
+function admin_url(string $path = ''): string
+{
+    return 'https://example.org/wp-admin/' . ltrim($path, '/');
+}
+
+function wp_nonce_url(string $url, string $action = '-1'): string
+{
+    return $url . (str_contains($url, '?') ? '&' : '?') . '_wpnonce=' . substr(hash('sha256', $action), 0, 10);
+}
+
+function esc_url(string $url): string
+{
+    return htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+}
+
+function esc_html__(string $text, string $domain = 'default'): string
+{
+    return esc_html($text);
+}
+
 function current_user_can(string $cap, mixed ...$args): bool
 {
     return user_can(WpState::$user, $cap, ...$args);
