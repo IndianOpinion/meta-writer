@@ -94,8 +94,7 @@ final class Plugin
         Container::set(null);
         $c = Container::get();
         $c->suggestions->install();
-        update_option(self::DB_VERSION_OPTION, self::DB_VERSION, false);
-        self::verifySchema($c);
+        self::stampIfComplete($c);
         if (get_option(KillSwitch::OPTION, null) === null) {
             add_option(KillSwitch::OPTION, '0', '', true);
         }
@@ -112,22 +111,35 @@ final class Plugin
     {
         if (get_option(self::DB_VERSION_OPTION) !== self::DB_VERSION) {
             $c->suggestions->install();
-            update_option(self::DB_VERSION_OPTION, self::DB_VERSION, false);
-            self::verifySchema($c);
+            self::stampIfComplete($c);
             Cron::schedule();
         }
     }
 
-    /** dbDelta has silently skipped columns before: check with SHOW COLUMNS. */
-    public static function verifySchema(Container $c): void
+    /**
+     * Record the schema version only once every column is there. A failed or
+     * partial migration leaves the old version, so the next load retries it.
+     */
+    private static function stampIfComplete(Container $c): void
+    {
+        if (self::verifySchema($c)) {
+            update_option(self::DB_VERSION_OPTION, self::DB_VERSION, false);
+        }
+    }
+
+    /** dbDelta has silently skipped columns before: check with SHOW COLUMNS. True when none is missing. */
+    public static function verifySchema(Container $c): bool
     {
         $missing = $c->suggestions->missingColumns();
         if ($missing === []) {
             delete_option(self::SCHEMA_OPTION);
-        } else {
-            update_option(self::SCHEMA_OPTION, $missing, false);
-            $c->log->error('Suggestions table is missing columns: ' . implode(', ', $missing), ['event' => 'schema']);
+
+            return true;
         }
+        update_option(self::SCHEMA_OPTION, $missing, false);
+        $c->log->error('Suggestions table is missing columns: ' . implode(', ', $missing), ['event' => 'schema']);
+
+        return false;
     }
 
     /**
