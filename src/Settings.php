@@ -228,7 +228,8 @@ final class Settings
      */
     public function validate(array $input, ?array $publicTypes = null): array
     {
-        $out = self::stored();
+        $current = self::stored();
+        $out = $current;
         $errors = [];
 
         $ints = [
